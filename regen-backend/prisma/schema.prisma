@@ -1,0 +1,233 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// Core
+// ─────────────────────────────────────────────
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  users           User[]
+  categories      Category[]
+  userCategories  UserCategory[]
+  receipts        Receipt[]
+  routes          Route[]
+  cars            Car[]
+  routeItems      RouteItem[]
+
+  @@map("workspaces")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  avatar      String?
+  password    String
+  firstName   String
+  lastName    String
+  role        UserRole @default(USER)
+  isDeleted   Boolean  @default(false)
+  workspaceId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id])
+  userCategories UserCategory[]
+  receipts       Receipt[]
+  routes         Route[]
+
+  @@index([workspaceId])
+  @@index([email])
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// Categories
+// ─────────────────────────────────────────────
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  workspaceId String
+  isDeleted   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id])
+  userCategories UserCategory[]
+  receipts       Receipt[]
+  routes         Route[]
+  products       Product[]
+
+  @@index([workspaceId])
+  @@map("categories")
+}
+
+model UserCategory {
+  id          String     @id @default(cuid())
+  userId      String
+  categoryId  String
+  workspaceId String
+  permission  Permission @default(READ_ONLY)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relationships
+  user      User      @relation(fields: [userId], references: [id])
+  category  Category  @relation(fields: [categoryId], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([userId, categoryId, workspaceId])
+  @@index([userId])
+  @@index([categoryId])
+  @@index([workspaceId])
+  @@map("user_categories")
+}
+
+// ─────────────────────────────────────────────
+// Receipts
+// ─────────────────────────────────────────────
+
+model Receipt {
+  id          String   @id @default(cuid())
+  url         String
+  amount      Decimal  @db.Decimal(10, 2)
+  place       String
+  date        DateTime
+  categoryId  String
+  workspaceId String
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  category  Category  @relation(fields: [categoryId], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([workspaceId])
+  @@index([date])
+  @@map("receipts")
+}
+
+// ─────────────────────────────────────────────
+// Routes & Cars
+// ─────────────────────────────────────────────
+
+model Car {
+  id          String   @id @default(cuid())
+  name        String
+  plateNumber String
+  consumtion  Float
+  isDeleted   Boolean  @default(false)
+  workspaceId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+  routes    Route[]
+
+  @@index([workspaceId])
+  @@map("cars")
+}
+
+model Route {
+  id          String   @id @default(cuid())
+  startKm     Float
+  endKm       Float?
+  date        DateTime
+  userId      String
+  carId       String
+  categoryId  String
+  workspaceId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  user        User        @relation(fields: [userId], references: [id])
+  car         Car         @relation(fields: [carId], references: [id])
+  category    Category    @relation(fields: [categoryId], references: [id])
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id])
+  routeItems  RouteItem[]
+
+  @@index([userId])
+  @@index([carId])
+  @@index([categoryId])
+  @@index([workspaceId])
+  @@index([date])
+  @@map("routes")
+}
+
+model RouteItem {
+  id          String   @id @default(cuid())
+  name        String
+  order       Int
+  routeId     String
+  workspaceId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  route     Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([routeId, order])
+  @@index([routeId])
+  @@index([workspaceId])
+  @@map("route_items")
+}
+
+// ─────────────────────────────────────────────
+// Products (linked to Category)
+// ─────────────────────────────────────────────
+
+model Product {
+  id         String   @id @default(cuid())
+  categoryId String
+  name       String
+  price      Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relationships
+  category Category @relation(fields: [categoryId], references: [id])
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum Permission {
+  READ_ONLY
+  EDIT
+}
+
